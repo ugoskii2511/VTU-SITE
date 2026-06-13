@@ -1,0 +1,20 @@
+# Credentials & environment
+.env
+.env.*
+config.local.php
+
+# Logs
+logs/
+*.log
+
+# Uploads
+uploads/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# PHP cache
+*.cache
