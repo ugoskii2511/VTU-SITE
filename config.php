@@ -22,6 +22,15 @@ define('SITE_EMAIL',   getenv('SITE_EMAIL')   ?: 'support@yourdomain.com');
 define('CURRENCY',     '₦');
 
 // ---------------------------------------------------------------------------
+// Paystack payment gateway
+// TEST keys — swap for live keys in production via cPanel env vars.
+// IMPORTANT: rotate these keys before going live; never share live keys.
+// ---------------------------------------------------------------------------
+define('PAYSTACK_SECRET_KEY', getenv('PAYSTACK_SECRET_KEY') ?: 'sk_test_d8cbfa9084580a9d0240f40bc8ecfc9ed32a18f5');
+define('PAYSTACK_PUBLIC_KEY', getenv('PAYSTACK_PUBLIC_KEY') ?: 'pk_test_da0b5630d48f7138838850695d012fd4fe7af8ac');
+define('PAYSTACK_WEBHOOK_SECRET', PAYSTACK_SECRET_KEY); // Paystack uses the same secret key for HMAC
+
+// ---------------------------------------------------------------------------
 // Database — read from environment variables first, fall back to constants
 // ---------------------------------------------------------------------------
 define('DB_HOST',   getenv('DB_HOST')   ?: 'localhost');
@@ -111,9 +120,11 @@ function send_security_headers(): void
     header('X-XSS-Protection: 1; mode=block');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header("Content-Security-Policy: default-src 'self'; "
-         . "script-src 'self' https://cdn.tailwindcss.com; "
+         . "script-src 'self' https://cdn.tailwindcss.com https://js.paystack.co; "
          . "style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; "
-         . "img-src 'self' data: https:; font-src 'self' https:;");
+         . "img-src 'self' data: https:; font-src 'self' https:; "
+         . "frame-src https://checkout.paystack.com; "
+         . "connect-src 'self' https://api.paystack.co;");
     if (APP_ENV === 'production') {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
     }
