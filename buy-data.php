@@ -196,27 +196,98 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// ── VTU API stub — replace body with real provider SDK call ──────────────
+// ── Peyflex network ID map ────────────────────────────────────────────────
+const PEYFLEX_NETWORKS = [
+    'MTN'     => 1,
+    'Airtel'  => 2,
+    'Glo'     => 3,
+    '9mobile' => 4,
+];
+
+/**
+ * purchaseDataViaApi — sends a real data-purchase request to Peyflex.
+ *
+ * @param array $p {
+ *   network:   string  (MTN|Airtel|Glo|9mobile)
+ *   phone:     string  (11-digit Nigerian number)
+ *   plan_id:   string  (plan_id stored in data_plans.plan_id)
+ *   data_type: string  (SME|GIFTING|CORPORATE|DIRECT)
+ *   reference: string  (unique tx reference)
+ *   amount:    float   (sell price in naira)
+ * }
+ * @return array { success: bool, provider_ref: string|null, message: string }
+ */
 function purchaseDataViaApi(array $p): array
 {
-    /*
-     * TODO: Integrate your VTU provider here.
-     *
-     * VTPass example:
-     *   POST https://vtpass.com/api/pay
-     *   body: serviceID=mtn-data, billersCode={phone}, variation_code={plan_id},
-     *         amount={amount}, phone={phone}, request_id={reference}
-     *
-     * ClubKonnect example:
-     *   GET https://www.clubkonnect.com/api/v1/buy-data/
-     *   params: UserID, APIKey, MobileNetwork, DataPlan, PhoneNumber, RequestID
-     *
-     * Return ['success'=>true/false, 'provider_ref'=>'...', 'message'=>'...']
-     */
+    if (!defined('PEYFLEX_API_TOKEN') || PEYFLEX_API_TOKEN === '') {
+        error_log('purchaseDataViaApi: PEYFLEX_API_TOKEN not configured');
+        return ['success' => false, 'provider_ref' => null, 'message' => 'VTU provider not configured.'];
+    }
+
+    $networkId = PEYFLEX_NETWORKS[$p['network']] ?? null;
+    if ($networkId === null) {
+        return ['success' => false, 'provider_ref' => null, 'message' => 'Unknown network: ' . $p['network']];
+    }
+
+    $payload = json_encode([
+        'network'    => $networkId,
+        'phone'      => $p['phone'],
+        'plan_id'    => $p['plan_id'],
+        'amount'     => $p['amount'],
+        'request_id' => $p['reference'],
+    ]);
+
+    $ch = curl_init(PEYFLEX_BASE_URL . '/data/purchase');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_HTTPHEADER     => [
+            'Authorization: Bearer ' . PEYFLEX_API_TOKEN,
+            'Content-Type: application/json',
+            'Accept: application/json',
+        ],
+        CURLOPT_TIMEOUT        => 60,
+        CURLOPT_CONNECTTIMEOUT => 15,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+    ]);
+
+    $body     = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr  = curl_error($ch);
+    curl_close($ch);
+
+    // Network-level failure
+    if ($curlErr) {
+        error_log("Peyflex cURL error (ref={$p['reference']}): {$curlErr}");
+        return ['success' => false, 'provider_ref' => null, 'message' => 'Network error contacting VTU provider. Please try again.'];
+    }
+
+    $res = json_decode($body, true);
+
+    if (!is_array($res)) {
+        error_log("Peyflex non-JSON response HTTP {$httpCode} (ref={$p['reference']}): {$body}");
+        return ['success' => false, 'provider_ref' => null, 'message' => 'Invalid response from VTU provider.'];
+    }
+
+    // Log all responses for debugging (token never logged)
+    error_log("Peyflex response HTTP {$httpCode} (ref={$p['reference']}): status=" . ($res['status'] ?? 'n/a') . " msg=" . ($res['message'] ?? ''));
+
+    // Peyflex returns { status: true|false|"success", data: { id, status, ... }, message: "..." }
+    $providerRef = $res['data']['id']         ?? ($res['data']['reference'] ?? ($res['reference'] ?? null));
+    $isSuccess   = ($res['status'] === true || $res['status'] === 'success' || ($res['status'] ?? '') === '200')
+                   && $httpCode >= 200 && $httpCode < 300;
+
+    if (!$isSuccess) {
+        $errMsg = $res['message'] ?? ($res['error'] ?? 'Data purchase declined by provider.');
+        return ['success' => false, 'provider_ref' => $providerRef, 'message' => $errMsg];
+    }
+
     return [
         'success'      => true,
-        'provider_ref' => 'VTP_' . strtoupper(bin2hex(random_bytes(5))),
-        'message'      => 'Data delivered successfully.',
+        'provider_ref' => (string)($providerRef ?? $p['reference']),
+        'message'      => $res['message'] ?? 'Data delivered successfully.',
     ];
 }
 

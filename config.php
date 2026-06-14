@@ -31,6 +31,12 @@ define('PAYSTACK_PUBLIC_KEY', getenv('PAYSTACK_PUBLIC_KEY') ?: 'pk_test_da0b5630
 define('PAYSTACK_WEBHOOK_SECRET', PAYSTACK_SECRET_KEY); // Paystack uses the same secret key for HMAC
 
 // ---------------------------------------------------------------------------
+// Peyflex VTU provider
+// ---------------------------------------------------------------------------
+define('PEYFLEX_API_TOKEN', getenv('PEYFLEX_API_TOKEN') ?: 'ce03f86a8dd558da05abfda164d445eac5e6cc39');
+define('PEYFLEX_BASE_URL',  getenv('PEYFLEX_BASE_URL')  ?: 'https://peyflex.com/api/v1');
+
+// ---------------------------------------------------------------------------
 // Database — read from environment variables first, fall back to constants
 // ---------------------------------------------------------------------------
 define('DB_HOST',   getenv('DB_HOST')   ?: 'localhost');
